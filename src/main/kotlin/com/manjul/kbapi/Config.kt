@@ -62,6 +62,8 @@ data class Config(
         /**
          * Reads the config. Throws [IllegalStateException] (message names the variable, never a value) when:
          * - `AUTH_MODE=dev` and `K_SERVICE` is set, i.e. on Cloud Run (decision 6);
+         * - `K_SERVICE` is set but `GOOGLE_CLOUD_PROJECT` is not: Cloud Run does not set it, and without it the
+         *   limit stores fall back to per-instance memory and Play billing is never configured;
          * - `AUTH_MODE` is unknown;
          * - `GATEWAY` is unknown, or `GATEWAY=fake` without `AUTH_MODE=dev`;
          * - `TRUSTED_PROXY_HOPS` is below 1;
@@ -90,6 +92,9 @@ data class Config(
             }
             if (mode == AuthMode.DEV && str("K_SERVICE") != null) {
                 error("AUTH_MODE=dev is refused on Cloud Run (K_SERVICE is set)")
+            }
+            if (str("K_SERVICE") != null && str("GOOGLE_CLOUD_PROJECT") == null) {
+                error("GOOGLE_CLOUD_PROJECT is required on Cloud Run (K_SERVICE is set)")
             }
             val gateway = when (str("GATEWAY")?.lowercase()) {
                 null, "anthropic" -> GatewayMode.ANTHROPIC
