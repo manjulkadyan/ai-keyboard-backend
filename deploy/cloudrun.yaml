@@ -6,6 +6,10 @@ metadata:
   name: kb-api
   labels:
     cloud.googleapis.com/location: asia-south1
+  annotations:
+    # Only the external HTTPS load balancer (and Cloud Armor) can reach the service. Kept here because
+    # `gcloud run services replace` resets ingress to "all" when the annotation is missing.
+    run.googleapis.com/ingress: internal-and-cloud-load-balancing
 spec:
   template:
     metadata:
@@ -28,6 +32,10 @@ spec:
           env:
             - name: AUTH_MODE
               value: firebase
+            # Cloud Run does not set this. Without it kb-api uses per-instance memory for quota and spend and
+            # never configures Play billing, so Config.fromEnv refuses to start on Cloud Run without it.
+            - name: GOOGLE_CLOUD_PROJECT
+              value: PROJECT_ID
             - name: FIREBASE_PROJECT_ID
               value: PROJECT_ID
             - name: FIREBASE_PROJECT_NUMBER

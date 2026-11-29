@@ -59,6 +59,7 @@ costs money, so it never runs in `test`. See [`evals/README.md`](evals/README.md
 | Variable | Default | Notes |
 |---|---|---|
 | `AUTH_MODE` | `firebase` | `dev` accepts `X-Dev-Uid` instead of App Check + ID token. Refused when `K_SERVICE` is set (Cloud Run). |
+| `GOOGLE_CLOUD_PROJECT` | | Selects Firestore for the limit stores and enables Play billing; unset means in-memory (local only). Cloud Run does not set it, so startup is refused on Cloud Run without it. |
 | `FIREBASE_PROJECT_ID` | `GOOGLE_CLOUD_PROJECT` | Required in firebase mode. |
 | `FIREBASE_PROJECT_NUMBER` | | Required in firebase mode; App Check issuer/audience. |
 | `ANTHROPIC_API_KEY` | | Secret Manager in prod. Never commit it. Unset: AI calls return 500 `internal`. |

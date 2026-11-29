@@ -25,12 +25,23 @@ class DevAuthGuardTest {
     fun `firebase mode is the default and needs project ids`() {
         assertThrows<IllegalStateException> { Config.fromEnv(emptyMap()) }
         val config = Config.fromEnv(
-            mapOf("FIREBASE_PROJECT_ID" to "p", "FIREBASE_PROJECT_NUMBER" to "1", "K_SERVICE" to "kb-api"),
+            mapOf(
+                "FIREBASE_PROJECT_ID" to "p", "FIREBASE_PROJECT_NUMBER" to "1", "K_SERVICE" to "kb-api",
+                "GOOGLE_CLOUD_PROJECT" to "p",
+            ),
         )
         assertEquals(AuthMode.FIREBASE, config.authMode)
         assertEquals("claude-haiku-5-5", config.rewriteModel)
         assertEquals(4000, config.maxInputChars)
         assertTrue(config.aiEnabled)
+    }
+
+    @Test
+    fun `cloud run without GOOGLE_CLOUD_PROJECT refuses to start`() {
+        // Without it the limit stores are per-instance memory and Play billing is off.
+        assertThrows<IllegalStateException> {
+            Config.fromEnv(mapOf("FIREBASE_PROJECT_ID" to "p", "FIREBASE_PROJECT_NUMBER" to "1", "K_SERVICE" to "kb-api"))
+        }
     }
 
     @Test

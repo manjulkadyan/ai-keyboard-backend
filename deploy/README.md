@@ -1,7 +1,7 @@
 # Deploying kb-api (not run yet)
 
 Sprint 3 builds, tests and runs `kb-api` locally only. These steps are for the first real deploy.
-Replace `PROJECT_ID` and `PROJECT_NUMBER` (here and in `cloudrun.yaml`) with the Firebase/GCP project.
+Replace `PROJECT_ID` and `PROJECT_NUMBER` (here and in `cloudrun.yaml`, including `GOOGLE_CLOUD_PROJECT`) with the Firebase/GCP project.
 
 ## 1. Project and APIs
 
@@ -57,7 +57,18 @@ gcloud builds submit --tag asia-south1-docker.pkg.dev/PROJECT_ID/kb-api/kb-api:l
 gcloud run services replace deploy/cloudrun.yaml --region asia-south1
 ```
 
-`AUTH_MODE=dev` is refused at startup on Cloud Run (`K_SERVICE` is set), so a misconfigured deploy fails closed.
+Let the load balancer call the service. Cloud Run checks IAM on every request, including those that come
+through the load balancer, so without this binding every request gets a 403 from Google before it reaches kb-api.
+App Check and the Firebase ID token are the real gate:
+
+```sh
+gcloud run services add-iam-policy-binding kb-api --region asia-south1 \
+  --member allUsers --role roles/run.invoker
+```
+
+`AUTH_MODE=dev` is refused at startup on Cloud Run (`K_SERVICE` is set), and so is a missing
+`GOOGLE_CLOUD_PROJECT`, so a misconfigured deploy fails closed. After the deploy, check that the startup log line
+says `limits_store=firestore`.
 
 ## 6. Load balancer and Cloud Armor (per-IP 60/min)
 
@@ -72,8 +83,10 @@ gcloud compute security-policies rules create 1000 --security-policy kb-api-armo
 gcloud compute backend-services update kb-api-backend --global --security-policy kb-api-armor
 ```
 
-Restrict Cloud Run ingress to the load balancer:
-`gcloud run services update kb-api --region asia-south1 --ingress internal-and-cloud-load-balancing`.
+Cloud Run ingress is restricted to the load balancer by the `run.googleapis.com/ingress` annotation in
+`cloudrun.yaml` (`internal-and-cloud-load-balancing`), so every `services replace` keeps it. Check it with
+`gcloud run services describe kb-api --region asia-south1 --format 'value(metadata.annotations)'`. The `*.run.app`
+URL should then answer 404 from outside.
 
 ## 7. App Check and Play Integrity
 
