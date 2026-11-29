@@ -1,0 +1,19 @@
+# Output tokens per AI call by model. With the Anthropic usage page this shows where AI spend goes.
+description: kb-api output tokens per AI call, by model
+filter: >-
+  resource.type="cloud_run_revision" AND resource.labels.service_name="kb-api" AND jsonPayload.logger="kbapi.access" AND jsonPayload.output_tokens>=0
+metricDescriptor:
+  metricKind: DELTA
+  valueType: DISTRIBUTION
+  unit: "1"
+  labels:
+    - key: model
+      valueType: STRING
+labelExtractors:
+  model: EXTRACT(jsonPayload.model)
+valueExtractor: EXTRACT(jsonPayload.output_tokens)
+bucketOptions:
+  exponentialBuckets:
+    numFiniteBuckets: 30
+    growthFactor: 1.5
+    scale: 1

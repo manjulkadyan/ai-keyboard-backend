@@ -1,0 +1,18 @@
+{
+  "displayName": "kb-api: account deletion failed",
+  "documentation": {"content": "A user's Delete my data request failed. Play requires deletion to work. Search logs for `account delete failed` and the Firebase Auth admin status.", "mimeType": "text/markdown"},
+  "combiner": "OR",
+  "notificationChannels": ["__CHANNEL__"],
+  "alertStrategy": {"autoClose": "86400s"},
+  "conditions": [{
+    "displayName": "kb-api: account deletion failed",
+    "conditionThreshold": {
+      "filter": "resource.type=\"cloud_run_revision\" AND metric.type=\"logging.googleapis.com/user/kbapi_requests\" AND metric.label.route=\"/v1/account/delete\" AND metric.label.status=monitoring.regex.full_match(\"5..\")",
+      "aggregations": [{"alignmentPeriod": "900s", "perSeriesAligner": "ALIGN_SUM", "crossSeriesReducer": "REDUCE_SUM"}],
+      "comparison": "COMPARISON_GT",
+      "thresholdValue": 0,
+      "duration": "0s",
+      "trigger": {"count": 1}
+    }
+  }]
+}

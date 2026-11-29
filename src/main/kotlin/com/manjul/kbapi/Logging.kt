@@ -35,6 +35,23 @@ enum class LogField(val key: String) {
 
     /** The Play RTDN `notificationType` number (0 for a voided purchase). Never the token or order id. */
     RTDN_TYPE("rtdn_type"),
+
+    /** Milliseconds from the start of the call to the first model text (AI routes only). */
+    FIRST_TEXT_MS("first_text_ms"),
+
+    /**
+     * How a streamed AI reply ended once 200 was committed: `completed`, `refused`, `upstream_error`, `unusable`
+     * or `aborted` (the client went away or the write failed). Errors after the first delta still answer 200, so
+     * this is the only place they show.
+     */
+    STREAM_OUTCOME("stream_outcome"),
+
+    /**
+     * Cloud Trace id from the load balancer's `X-Cloud-Trace-Context` header, as
+     * `projects/<project>/traces/<id>`. Cloud Logging groups a request's lines by it. Only set when
+     * `GOOGLE_CLOUD_PROJECT` is set and the id is 32 hex characters.
+     */
+    TRACE("logging.googleapis.com/trace"),
 }
 
 /** Route labels that may be logged. Anything else is logged as `other` so a path never carries text. */
@@ -67,10 +84,44 @@ fun ApplicationCall.logField(field: LogField, value: String) {
     extraFields()[field] = JsonPrimitive(if (SafeValue.matches(value)) value else "invalid")
 }
 
+/** Adds a string field unless the field is already set (a more specific value set earlier wins). */
+fun ApplicationCall.logFieldIfAbsent(field: LogField, value: String) {
+    if (!extraFields().containsKey(field)) logField(field, value)
+}
+
+/** Records [LogField.FIRST_TEXT_MS] once, on the first model text of this call. */
+fun ApplicationCall.markFirstText() {
+    val fields = extraFields()
+    if (fields.containsKey(LogField.FIRST_TEXT_MS)) return
+    val start = attributes.getOrNull(StartNanosKey) ?: return
+    fields[LogField.FIRST_TEXT_MS] = JsonPrimitive((System.nanoTime() - start) / 1_000_000)
+}
+
+private val TraceId = Regex("^[0-9a-f]{32}$")
+
+/**
+ * The trace id from `X-Cloud-Trace-Context: TRACE_ID/SPAN_ID;o=1` (Google load balancer) or a W3C
+ * `traceparent: 00-TRACE_ID-SPAN_ID-01`, or null when neither holds a 32-hex id. The raw header is never logged.
+ */
+fun traceIdFrom(cloudTraceContext: String?, traceparent: String?): String? {
+    cloudTraceContext?.substringBefore('/')?.trim()?.lowercase()?.takeIf { TraceId.matches(it) }?.let { return it }
+    val parts = traceparent?.trim()?.split('-') ?: return null
+    return parts.getOrNull(1)?.lowercase()?.takeIf { parts.size == 4 && TraceId.matches(it) }
+}
+
 /** One JSON access line per call, built from [LogField] only. */
 val AccessLog = createApplicationPlugin("AccessLog") {
     val logger = LoggerFactory.getLogger(ACCESS_LOGGER)
-    onCall { call -> call.attributes.put(StartNanosKey, System.nanoTime()) }
+    val gcpProject = System.getenv("GOOGLE_CLOUD_PROJECT")?.trim()?.takeIf { SafeValue.matches(it) }
+    onCall { call ->
+        call.attributes.put(StartNanosKey, System.nanoTime())
+        if (gcpProject != null) {
+            traceIdFrom(call.request.headers["X-Cloud-Trace-Context"], call.request.headers["traceparent"])?.let {
+                // Set directly: the value is longer than SafeValue allows, and both parts were validated above.
+                call.extraFields()[LogField.TRACE] = JsonPrimitive("projects/$gcpProject/traces/$it")
+            }
+        }
+    }
     on(ResponseSent) { call ->
         val start = call.attributes.getOrNull(StartNanosKey) ?: System.nanoTime()
         val fields = linkedMapOf<String, JsonPrimitive>(
@@ -83,6 +134,8 @@ val AccessLog = createApplicationPlugin("AccessLog") {
         )
         call.attributes.getOrNull(ErrorClassKey)?.let { fields[LogField.ERROR_CLASS.key] = JsonPrimitive(it) }
         call.attributes.getOrNull(ExtraFieldsKey)?.forEach { (k, v) -> fields[k.key] = v }
-        logger.info(JsonObject(fields).toString())
+        // 5xx lines are ERROR, so Cloud Logging severity alone can drive an error-rate alert.
+        val line = JsonObject(fields).toString()
+        if ((call.response.status()?.value ?: 0) >= 500) logger.error(line) else logger.info(line)
     }
 }

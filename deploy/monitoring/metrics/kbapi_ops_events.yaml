@@ -1,0 +1,19 @@
+# Operational events from non-access loggers: spend_breaker_open, account delete, billing and RTDN failures.
+description: kb-api operational events (WARNING and above, plus audit lines) by logger and event
+filter: >-
+  resource.type="cloud_run_revision" AND resource.labels.service_name="kb-api" AND jsonPayload.logger!="kbapi.access" AND (severity>=WARNING OR jsonPayload.logger="kbapi.audit")
+metricDescriptor:
+  metricKind: DELTA
+  valueType: INT64
+  unit: "1"
+  labels:
+    - key: logger
+      valueType: STRING
+    - key: event
+      valueType: STRING
+    - key: severity
+      valueType: STRING
+labelExtractors:
+  logger: EXTRACT(jsonPayload.logger)
+  event: EXTRACT(jsonPayload.event)
+  severity: EXTRACT(severity)

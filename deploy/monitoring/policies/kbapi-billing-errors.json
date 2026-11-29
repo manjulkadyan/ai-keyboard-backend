@@ -1,0 +1,18 @@
+{
+  "displayName": "kb-api: Play billing errors",
+  "documentation": {"content": "Purchase verification or RTDN processing failed against the Play Developer API. Users may not get Pro. Check `play_status` in the log lines.", "mimeType": "text/markdown"},
+  "combiner": "OR",
+  "notificationChannels": ["__CHANNEL__"],
+  "alertStrategy": {"autoClose": "86400s"},
+  "conditions": [{
+    "displayName": "kb-api: Play billing errors",
+    "conditionThreshold": {
+      "filter": "resource.type=\"cloud_run_revision\" AND metric.type=\"logging.googleapis.com/user/kbapi_ops_events\" AND metric.label.logger=starts_with(\"kbapi.billing\") AND metric.label.severity=\"ERROR\"",
+      "aggregations": [{"alignmentPeriod": "900s", "perSeriesAligner": "ALIGN_SUM", "crossSeriesReducer": "REDUCE_SUM"}],
+      "comparison": "COMPARISON_GT",
+      "thresholdValue": 3,
+      "duration": "0s",
+      "trigger": {"count": 1}
+    }
+  }]
+}

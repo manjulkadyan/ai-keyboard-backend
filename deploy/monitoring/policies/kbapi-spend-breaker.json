@@ -1,0 +1,18 @@
+{
+  "displayName": "kb-api: AI spend breaker opened",
+  "documentation": {"content": "The hourly AI spend passed `HOURLY_SPEND_LIMIT_USD` and AI is paused (503 `ai_paused`) for every user, Pro included. Check the Anthropic usage page and the `kbapi_output_tokens` metric for abuse before raising the limit.", "mimeType": "text/markdown"},
+  "combiner": "OR",
+  "notificationChannels": ["__CHANNEL__"],
+  "alertStrategy": {"autoClose": "86400s"},
+  "conditions": [{
+    "displayName": "kb-api: AI spend breaker opened",
+    "conditionThreshold": {
+      "filter": "resource.type=\"cloud_run_revision\" AND metric.type=\"logging.googleapis.com/user/kbapi_ops_events\" AND metric.label.event=\"spend_breaker_open\"",
+      "aggregations": [{"alignmentPeriod": "300s", "perSeriesAligner": "ALIGN_SUM", "crossSeriesReducer": "REDUCE_SUM"}],
+      "comparison": "COMPARISON_GT",
+      "thresholdValue": 0,
+      "duration": "0s",
+      "trigger": {"count": 1}
+    }
+  }]
+}

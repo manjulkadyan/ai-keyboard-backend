@@ -1,5 +1,7 @@
 package com.manjul.kbapi.ai
 
+import com.manjul.kbapi.LogField
+import com.manjul.kbapi.logField
 import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.ApplicationCall
@@ -38,22 +40,44 @@ object SseRelay {
         call.response.header("X-Accel-Buffering", "no")
         // The writer may run after respondBytesWriter returns, so the stream is closed by drain(), not here.
         call.respondBytesWriter(ContentType.Text.EventStream, HttpStatusCode.OK) {
-            val full = StringBuilder(opened.first)
-            send(delta(opened.first))
-            val last = runner.drain(opened, hooks) { text ->
-                full.append(text)
-                send(delta(text))
-            }
-            when (last) {
-                is Outcome.Failed -> send(error(AiRunner.streamErrorCode(last.code)))
-                is Outcome.Completed -> when {
-                    // Text was already shown, so there is no step-up: the client keeps the original.
-                    last.done.stopReason == StopReasons.REFUSAL -> send(error("refused"))
-                    else -> send(finish(full.toString(), last.done)?.let { frame("done", it) } ?: error("internal"))
+            // The status is already 200, so the access line's stream_outcome is what shows a late failure.
+            var outcome = OUTCOME_ABORTED
+            try {
+                val full = StringBuilder(opened.first)
+                send(delta(opened.first))
+                val last = runner.drain(opened, hooks) { text ->
+                    full.append(text)
+                    send(delta(text))
                 }
+                when (last) {
+                    is Outcome.Failed -> {
+                        outcome = OUTCOME_UPSTREAM_ERROR
+                        send(error(AiRunner.streamErrorCode(last.code)))
+                    }
+                    is Outcome.Completed -> when {
+                        // Text was already shown, so there is no step-up: the client keeps the original.
+                        last.done.stopReason == StopReasons.REFUSAL -> {
+                            outcome = OUTCOME_REFUSED
+                            send(error("refused"))
+                        }
+                        else -> {
+                            val done = finish(full.toString(), last.done)
+                            outcome = if (done != null) OUTCOME_COMPLETED else OUTCOME_UNUSABLE
+                            send(done?.let { frame("done", it) } ?: error("internal"))
+                        }
+                    }
+                }
+            } finally {
+                call.logField(LogField.STREAM_OUTCOME, outcome)
             }
         }
     }
+
+    const val OUTCOME_COMPLETED = "completed"
+    const val OUTCOME_REFUSED = "refused"
+    const val OUTCOME_UPSTREAM_ERROR = "upstream_error"
+    const val OUTCOME_UNUSABLE = "unusable"
+    const val OUTCOME_ABORTED = "aborted"
 
     private suspend fun ByteWriteChannel.send(frame: String) {
         writeStringUtf8(frame)

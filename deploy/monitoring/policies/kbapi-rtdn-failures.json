@@ -1,0 +1,18 @@
+{
+  "displayName": "kb-api: Play RTDN not accepted",
+  "documentation": {"content": "Play notifications are failing, so refunds and renewals do not reach entitlements. 401: check `RTDN_AUDIENCE` and `RTDN_SERVICE_ACCOUNT`. 503: Play Developer API or `GOOGLE_CLOUD_PROJECT`.", "mimeType": "text/markdown"},
+  "combiner": "OR",
+  "notificationChannels": ["__CHANNEL__"],
+  "alertStrategy": {"autoClose": "86400s"},
+  "conditions": [{
+    "displayName": "kb-api: Play RTDN not accepted",
+    "conditionThreshold": {
+      "filter": "resource.type=\"cloud_run_revision\" AND metric.type=\"logging.googleapis.com/user/kbapi_requests\" AND metric.label.route=\"/internal/rtdn\" AND NOT metric.label.status=\"204\"",
+      "aggregations": [{"alignmentPeriod": "900s", "perSeriesAligner": "ALIGN_SUM", "crossSeriesReducer": "REDUCE_SUM"}],
+      "comparison": "COMPARISON_GT",
+      "thresholdValue": 0,
+      "duration": "0s",
+      "trigger": {"count": 1}
+    }
+  }]
+}

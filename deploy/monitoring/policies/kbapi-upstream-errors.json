@@ -1,0 +1,18 @@
+{
+  "displayName": "kb-api: AI provider errors",
+  "documentation": {"content": "More than 20 AI replies failed after streaming started in 10 minutes. Check the Anthropic status page and `error_code` values starting with `upstream_`.", "mimeType": "text/markdown"},
+  "combiner": "OR",
+  "notificationChannels": ["__CHANNEL__"],
+  "alertStrategy": {"autoClose": "86400s"},
+  "conditions": [{
+    "displayName": "kb-api: AI provider errors",
+    "conditionThreshold": {
+      "filter": "resource.type=\"cloud_run_revision\" AND metric.type=\"logging.googleapis.com/user/kbapi_stream_outcome\" AND metric.label.outcome=one_of(\"upstream_error\",\"unusable\")",
+      "aggregations": [{"alignmentPeriod": "600s", "perSeriesAligner": "ALIGN_SUM", "crossSeriesReducer": "REDUCE_SUM"}],
+      "comparison": "COMPARISON_GT",
+      "thresholdValue": 20,
+      "duration": "0s",
+      "trigger": {"count": 1}
+    }
+  }]
+}

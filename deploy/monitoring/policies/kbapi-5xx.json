@@ -1,0 +1,18 @@
+{
+  "displayName": "kb-api: 5xx errors",
+  "documentation": {"content": "More than 10 server errors in 5 minutes. Open Logs Explorer with `jsonPayload.logger=\"kbapi.access\" AND jsonPayload.status>=500` and read `error_class` and `error_code`. Each line's trace groups the request.", "mimeType": "text/markdown"},
+  "combiner": "OR",
+  "notificationChannels": ["__CHANNEL__"],
+  "alertStrategy": {"autoClose": "86400s"},
+  "conditions": [{
+    "displayName": "kb-api: 5xx errors",
+    "conditionThreshold": {
+      "filter": "resource.type=\"cloud_run_revision\" AND metric.type=\"logging.googleapis.com/user/kbapi_requests\" AND metric.label.status=monitoring.regex.full_match(\"5..\")",
+      "aggregations": [{"alignmentPeriod": "300s", "perSeriesAligner": "ALIGN_SUM", "crossSeriesReducer": "REDUCE_SUM"}],
+      "comparison": "COMPARISON_GT",
+      "thresholdValue": 10,
+      "duration": "0s",
+      "trigger": {"count": 1}
+    }
+  }]
+}

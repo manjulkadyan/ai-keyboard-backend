@@ -9,5 +9,6 @@ build/
 *.json
 !src/**/resources/**/*.json
 !evals/**/*.json
+!deploy/monitoring/policies/*.json
 local.properties
 .DS_Store

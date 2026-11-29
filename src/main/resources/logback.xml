@@ -1,11 +1,14 @@
 <configuration>
     <!--
-      Redaction policy (TRD 5.4, PC-10): request text is never logged, and %nopex drops every
-      exception (stack and message) so an exception that quotes input cannot reach the log.
+      Redaction policy (TRD 5.4, PC-10): request text is never logged. CloudLoggingLayout never writes an
+      exception's message or stack (only its class name), so an exception that quotes input cannot reach the log.
+
+      Each line is one JSON object (severity, message, time, logger and, on access lines, the LogField fields),
+      which Cloud Logging on Cloud Run parses into jsonPayload. See deploy/monitoring/README.md.
     -->
     <appender name="STDOUT" class="ch.qos.logback.core.ConsoleAppender">
-        <encoder>
-            <pattern>%d{ISO8601,UTC} %-5level %logger{24} %msg%n%nopex</pattern>
+        <encoder class="ch.qos.logback.core.encoder.LayoutWrappingEncoder">
+            <layout class="com.manjul.kbapi.CloudLoggingLayout"/>
         </encoder>
     </appender>
 

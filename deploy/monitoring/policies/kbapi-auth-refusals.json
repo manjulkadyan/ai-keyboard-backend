@@ -1,0 +1,18 @@
+{
+  "displayName": "kb-api: App Check or auth refusals spike",
+  "documentation": {"content": "More than 100 `app_check` or `auth` refusals in 10 minutes. After a release this usually means the Play app signing SHA-256 is missing in Firebase, or App Check enforcement was turned on too early. Otherwise it is abuse.", "mimeType": "text/markdown"},
+  "combiner": "OR",
+  "notificationChannels": ["__CHANNEL__"],
+  "alertStrategy": {"autoClose": "86400s"},
+  "conditions": [{
+    "displayName": "kb-api: App Check or auth refusals spike",
+    "conditionThreshold": {
+      "filter": "resource.type=\"cloud_run_revision\" AND metric.type=\"logging.googleapis.com/user/kbapi_requests\" AND metric.label.error_code=one_of(\"app_check\",\"auth\")",
+      "aggregations": [{"alignmentPeriod": "600s", "perSeriesAligner": "ALIGN_SUM", "crossSeriesReducer": "REDUCE_SUM"}],
+      "comparison": "COMPARISON_GT",
+      "thresholdValue": 100,
+      "duration": "0s",
+      "trigger": {"count": 1}
+    }
+  }]
+}
