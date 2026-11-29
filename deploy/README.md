@@ -96,8 +96,12 @@ URL should then answer 404 from outside.
 
 ## 8. Logs
 
-Logs carry only uid hash, route, status, latency, prompt id@version, model and token counts. Add a log-based
-exclusion for anything else as defence in depth; request text is never logged by the service.
+Logs carry only uid hash, route, status, latency, error code, stream outcome, first-text time, prompt
+id@version, model, token counts, request id and trace. Add a log-based exclusion for anything else as defence in
+depth; request text is never logged by the service.
+
+Each line is JSON with a Cloud Logging `severity`, so alerts can key on it. Set up the log-based metrics, the
+uptime check and the alert policies with `deploy/monitoring/setup.sh` (see `deploy/monitoring/README.md`).
 
 ## 9. Play billing (Sprint 4)
 

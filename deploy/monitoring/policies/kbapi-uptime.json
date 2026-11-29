@@ -1,0 +1,18 @@
+{
+  "displayName": "kb-api: /healthz is down",
+  "documentation": {"content": "The uptime check on https://__DOMAIN__/healthz failed from more than one region for 5 minutes. Check Cloud Run revisions, the load balancer and Cloud Armor.", "mimeType": "text/markdown"},
+  "combiner": "OR",
+  "notificationChannels": ["__CHANNEL__"],
+  "alertStrategy": {"autoClose": "86400s"},
+  "conditions": [{
+    "displayName": "uptime check failing",
+    "conditionThreshold": {
+      "filter": "resource.type=\"uptime_url\" AND metric.type=\"monitoring.googleapis.com/uptime_check/check_passed\" AND resource.label.host=\"__DOMAIN__\"",
+      "aggregations": [{"alignmentPeriod": "300s", "perSeriesAligner": "ALIGN_NEXT_OLDER", "crossSeriesReducer": "REDUCE_COUNT_FALSE", "groupByFields": ["resource.label.host"]}],
+      "comparison": "COMPARISON_GT",
+      "thresholdValue": 1,
+      "duration": "300s",
+      "trigger": {"count": 1}
+    }
+  }]
+}

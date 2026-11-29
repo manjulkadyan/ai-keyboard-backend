@@ -1,10 +1,12 @@
 package com.manjul.kbapi.limits
 
+import org.slf4j.LoggerFactory
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 data class TokenUsage(val input: Long, val output: Long, val cacheRead: Long, val cacheWrite: Long)
 
@@ -64,7 +66,24 @@ class SpendTracker(
         cached = null
     }
 
-    suspend fun isPaused(): Boolean = rollingHourUsd() > limitUsd
+    /** The last answer of [isPaused] in this instance, so the breaker logs once when it opens and once on close. */
+    @Volatile private var lastPaused = false
+
+    suspend fun isPaused(): Boolean {
+        val usd = rollingHourUsd()
+        val paused = usd > limitUsd
+        if (paused != lastPaused) {
+            lastPaused = paused
+            // One line per instance and transition; alert on `spend_breaker_open` (deploy/monitoring).
+            val rounded = String.format(Locale.ROOT, "%.2f", usd)
+            if (paused) {
+                log.warn("spend_breaker_open rolling_hour_usd={} limit_usd={}", rounded, limitUsd)
+            } else {
+                log.info("spend_breaker_closed rolling_hour_usd={} limit_usd={}", rounded, limitUsd)
+            }
+        }
+        return paused
+    }
 
     suspend fun rollingHourUsd(): Double {
         val now = clock.instant()
@@ -75,6 +94,7 @@ class SpendTracker(
     }
 
     companion object {
+        private val log = LoggerFactory.getLogger("kbapi.spend")
         val CACHE_TTL: Duration = Duration.ofSeconds(30)
         private val HOUR: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyyMMddHH").withZone(ZoneOffset.UTC)
 

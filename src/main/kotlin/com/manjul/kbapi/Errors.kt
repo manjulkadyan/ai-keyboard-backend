@@ -73,6 +73,9 @@ object Errors {
     fun methodNotAllowed() = ApiError(HttpStatusCode.MethodNotAllowed, "method_not_allowed")
 
     suspend fun respond(call: ApplicationCall, error: ApiError) {
+        // The closed error code (`quota`, `rate_limited`, `ai_paused`, `app_check`, ...) on the access line, for
+        // log-based metrics. An `upstream_*` code set by the AI call stays: it says more than `overloaded`.
+        call.logFieldIfAbsent(LogField.ERROR_CODE, error.code)
         error.headers.forEach { (name, value) -> call.response.header(name, value) }
         call.respondText(error.body(), ContentType.Application.Json, error.status)
     }

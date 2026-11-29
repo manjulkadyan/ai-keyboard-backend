@@ -6,6 +6,7 @@ import com.manjul.kbapi.limits.Admission
 import com.manjul.kbapi.limits.Limits
 import com.manjul.kbapi.limits.clientIp
 import com.manjul.kbapi.logField
+import com.manjul.kbapi.markFirstText
 import io.ktor.server.application.ApplicationCall
 import com.manjul.kbapi.limits.TokenUsage
 import kotlinx.coroutines.CancellationException
@@ -62,6 +63,7 @@ class AiCall(
 
     override fun onText(chars: Int) {
         partialChars += chars
+        call.markFirstText()
     }
 
     /**
